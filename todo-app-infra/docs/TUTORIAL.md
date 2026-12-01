@@ -1,5 +1,10 @@
 # Tutorial de instalación: TODO App en dos repositorios
 
+> **Nota:** este tutorial describe el flujo manual original. La infraestructura
+> actual compila y despliega la aplicación automáticamente con
+> `docker compose up -d --build`; usa este documento como referencia del
+> procedimiento interno y de los scripts de depuración.
+
 Este tutorial corresponde a la versión separada en dos repositorios:
 
 - **`todo-app`**: código fuente Java, Maven, JSF, JPA, CDI y pruebas.

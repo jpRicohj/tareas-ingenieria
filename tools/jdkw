@@ -1,0 +1,108 @@
+#!/usr/bin/env bash
+# jdkw: descarga y ejecuta un JDK de Adoptium sin instalarlo en el sistema.
+#
+# La primera vez descarga el JDK a una caché local; las siguientes ejecuciones
+# lo reutilizan. No requiere sudo ni toca /usr/lib/jvm.
+#
+# Uso:
+#   tools/jdkw <version> <comando> [args...]
+#   tools/jdkw <version> -- <comando> [args...]
+#
+# Ejemplos:
+#   tools/jdkw 26 java -version
+#   tools/jdkw 26 ./mvnw -q package
+#   tools/jdkw 21 bash -c 'java -version'
+#
+# Variables:
+#   JDKW_HOME        Caché de JDKs (por defecto ${XDG_CACHE_HOME:-$HOME/.cache}/jdkw)
+#   JDKW_IMAGE_TYPE  jdk | jre (por defecto jdk)
+set -euo pipefail
+
+usage() {
+  awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "${BASH_SOURCE[0]}"
+}
+
+if [ $# -lt 2 ]; then
+  usage >&2
+  exit 2
+fi
+
+version=$1
+shift
+
+if [ "${1:-}" = "--" ]; then
+  shift
+fi
+
+if [ $# -lt 1 ]; then
+  usage >&2
+  exit 2
+fi
+
+case "$version" in
+  '' | *[!0-9]*)
+    echo "jdkw: versión inválida '$version' (se espera un número, p. ej. 26)" >&2
+    exit 2
+    ;;
+esac
+
+cache="${JDKW_HOME:-${XDG_CACHE_HOME:-$HOME/.cache}/jdkw}"
+dest="$cache/jdk-$version"
+
+if [ ! -x "$dest/bin/java" ]; then
+  case "$(uname -s)" in
+    Linux) os=linux ;;
+    Darwin) os=mac ;;
+    *)
+      echo "jdkw: sistema no soportado: $(uname -s)" >&2
+      exit 1
+      ;;
+  esac
+
+  case "$(uname -m)" in
+    x86_64 | amd64) arch=x64 ;;
+    aarch64 | arm64) arch=aarch64 ;;
+    *)
+      echo "jdkw: arquitectura no soportada: $(uname -m)" >&2
+      exit 1
+      ;;
+  esac
+
+  image="${JDKW_IMAGE_TYPE:-jdk}"
+  url="https://api.adoptium.net/v3/binary/latest/${version}/ga/${os}/${arch}/${image}/hotspot/normal/eclipse"
+
+  echo "jdkw: descargando JDK ${version} (${os}/${arch})..." >&2
+  mkdir -p "$cache"
+  tmp=$(mktemp -d "$cache/.download.XXXXXX")
+  trap 'rm -rf "$tmp"' EXIT
+
+  if command -v curl >/dev/null 2>&1; then
+    curl -fL --retry 3 --progress-bar "$url" -o "$tmp/jdk.tar.gz"
+  elif command -v wget >/dev/null 2>&1; then
+    wget -q --show-progress "$url" -O "$tmp/jdk.tar.gz"
+  else
+    echo "jdkw: necesitas curl o wget para descargar el JDK" >&2
+    exit 1
+  fi
+
+  tar -xzf "$tmp/jdk.tar.gz" -C "$tmp"
+
+  java_bin=$(find "$tmp" -type f -path '*/bin/java' | head -n 1)
+  if [ -z "$java_bin" ]; then
+    echo "jdkw: no se encontró bin/java en el archivo descargado" >&2
+    exit 1
+  fi
+
+  java_home=$(cd "$(dirname "$java_bin")/.." && pwd)
+  rm -rf "$dest"
+  mv "$java_home" "$dest"
+  rm -rf "$tmp"
+  trap - EXIT
+
+  echo "jdkw: JDK ${version} listo en $dest" >&2
+fi
+
+export JAVA_HOME="$dest"
+export PATH="$JAVA_HOME/bin:$PATH"
+
+exec "$@"

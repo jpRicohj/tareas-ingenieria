@@ -1,0 +1,22 @@
+name: isii-2026b
+
+# Servicios web del repo. `rest-app` corre en Payara 7 (Jakarta EE 11).
+#
+#   docker compose --profile web up -d --build rest-app
+#
+# `patrones` y `solid` no están aquí: son programas de consola de una sola
+# ejecución y se corren con su propio wrapper (`./run.sh`), sin instalar Java
+# ni Maven. Ver README.md en la raíz.
+#
+# `todo-app` tiene su propio Compose en `todo-app-infra/`.
+
+services:
+  rest-app:
+    profiles: ["web"]
+    build:
+      context: ./rest-app
+    image: isii/rest-app:ee11
+    container_name: isii-rest-app
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${REST_APP_PORT:-8081}:8080"

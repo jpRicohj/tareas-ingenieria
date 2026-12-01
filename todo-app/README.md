@@ -44,7 +44,7 @@ workspace/
 └── todo-app-infra/
 ```
 
-Después sigue `docs/TUTORIAL.md` en `todo-app-infra`. El Compose de infraestructura monta este repositorio en `/workspace` dentro de Payara para desplegar `target/todo-app.war`.
+Después sigue `docs/TUTORIAL.md` en `todo-app-infra`. El Compose de infraestructura compila este repositorio dentro de la imagen de Payara y despliega el WAR automáticamente; ya no hace falta compilar con Maven en el host ni ejecutar los scripts de despliegue.
 
 ## Configuración JPA
 
